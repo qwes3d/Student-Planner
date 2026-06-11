@@ -1,0 +1,277 @@
+@page "/assignments"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+@rendermode InteractiveServer
+@using StudentPlanner.Models
+@using StudentPlanner.Services
+
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject AssignmentService Service
+@inject AuthenticationStateProvider AuthProvider
+
+<div class="container py-4">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">📝 Assignments</h2>
+            <small class="text-muted">Your personal workspace</small>
+        </div>
+
+        <span class="badge bg-primary fs-6">
+            @items.Count total
+        </span>
+    </div>
+
+    <!-- STATS -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <small class="text-muted">Completed</small>
+                    <h3 class="text-success">@completedCount</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <small class="text-muted">Pending</small>
+                    <h3 class="text-warning">@pendingCount</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <small class="text-muted">High Priority</small>
+                    <h3 class="text-danger">@highPriorityCount</h3>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ADD FORM -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-primary text-white">
+            Add Assignment
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-2">
+
+                <div class="col-md-4">
+                    <input class="form-control"
+                           placeholder="Title"
+                           @bind="newItem.Title" />
+                </div>
+
+                <div class="col-md-3">
+                    <input class="form-control"
+                           placeholder="Course"
+                           @bind="newItem.CourseName" />
+                </div>
+
+                <div class="col-md-2">
+                    <InputDate class="form-control"
+                               @bind-Value="newItem.DueDate" />
+                </div>
+
+                <div class="col-md-2">
+                    <select class="form-select"
+                            @bind="newItem.Priority">
+
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+
+                    </select>
+                </div>
+
+                <div class="col-md-1">
+                    <button class="btn btn-success w-100"
+                            @onclick="Add">
+                        +
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="mb-3">
+        <input class="form-control"
+               placeholder="Search assignments..."
+               @bind="searchTerm" />
+    </div>
+
+    <!-- LIST -->
+    <div class="card shadow-sm border-0">
+
+        <div class="card-body">
+
+            @if (FilteredItems.Any())
+            {
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Status</th>
+                            <th>Title</th>
+                            <th>Course</th>
+                            <th>Due</th>
+                            <th>Priority</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var a in FilteredItems)
+                        {
+                            <tr>
+
+                                <td>
+                                    <input type="checkbox"
+                                           checked="@a.Completed"
+                                           @onchange="() => Toggle(a)" />
+                                </td>
+
+                                <td>
+                                    @if (a.Completed)
+                                    {
+                                        <span class="text-decoration-line-through">
+                                            @a.Title
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        @a.Title
+                                    }
+                                </td>
+
+                                <td>@a.CourseName</td>
+
+                                <td>@a.DueDate.ToString("MMM dd, yyyy")</td>
+
+                                <td>
+                                    <span class="badge @GetPriorityClass(a.Priority)">
+                                        @a.Priority
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            @onclick="() => Delete(a.Id)">
+                                        Delete
+                                    </button>
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+            }
+            else
+            {
+                <div class="text-center py-5">
+                    <h5>No assignments found</h5>
+                    <p class="text-muted">Create your first assignment</p>
+                </div>
+            }
+
+        </div>
+
+    </div>
+
+</div>
+
+@code {
+
+    private List<Assignment> items = new();
+    private Assignment newItem = new()
+    {
+        DueDate = DateTime.Today,
+        Priority = "Medium"
+    };
+
+    private string searchTerm = "";
+    private string userId = "";
+
+    private int completedCount => items.Count(a => a.Completed);
+    private int pendingCount => items.Count(a => !a.Completed);
+    private int highPriorityCount => items.Count(a => a.Priority == "High");
+
+    private IEnumerable<Assignment> FilteredItems =>
+        string.IsNullOrWhiteSpace(searchTerm)
+            ? items
+            : items.Where(a =>
+                a.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                a.CourseName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        userId = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        items = await Service.GetAssignmentsAsync(userId);
+    }
+
+    private async Task Add()
+    {
+        if (string.IsNullOrWhiteSpace(newItem.Title))
+            return;
+
+        newItem.UserId = userId;
+
+        await Service.AddAssignmentAsync(newItem);
+
+        newItem = new Assignment
+        {
+            DueDate = DateTime.Today,
+            Priority = "Medium"
+        };
+
+        await Load();
+    }
+
+    private async Task Toggle(Assignment a)
+    {
+        a.UserId = userId;
+        await Service.UpdateAssignmentAsync(a);
+        await Load();
+    }
+
+    private async Task Delete(int id)
+    {
+        await Service.DeleteAssignmentAsync(id, userId);
+        await Load();
+    }
+
+    private string GetPriorityClass(string priority)
+    {
+        return priority switch
+        {
+            "High" => "bg-danger",
+            "Medium" => "bg-warning text-dark",
+            "Low" => "bg-success",
+            _ => "bg-secondary"
+        };
+    }
+}

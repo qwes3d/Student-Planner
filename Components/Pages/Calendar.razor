@@ -1,0 +1,44 @@
+@page "/calendar"
+@rendermode InteractiveServer
+
+@using StudentPlanner.Models
+@using StudentPlanner.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@using System.Linq
+@using Microsoft.JSInterop
+
+@inject EventService EventService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IJSRuntime JS
+
+<div id="calendar"></div>
+
+
+@code {
+
+    private object[] events = [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+
+        var userId = authState.User
+            .FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+            return;
+
+        var list = await EventService.GetAllAsync(userId);
+
+        events = list.Select(e => new
+        {
+            title = e.Title,
+            date = e.EventDate.ToString("yyyy-MM-dd")
+        }).ToArray();
+
+        await JS.InvokeVoidAsync("renderCalendar", events);
+    }
+}

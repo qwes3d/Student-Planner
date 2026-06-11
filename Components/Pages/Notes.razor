@@ -1,0 +1,183 @@
+@page "/notes"
+
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+
+@rendermode InteractiveServer
+@using StudentPlanner.Models
+@using StudentPlanner.Services
+
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject NoteService Service
+@inject AuthenticationStateProvider AuthProvider
+
+<div class="container py-4">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">🗒️ Notes</h2>
+            <small class="text-muted">Your personal knowledge space</small>
+        </div>
+
+        <span class="badge bg-primary fs-6">
+            @notes.Count notes
+        </span>
+    </div>
+
+    <!-- STATS -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Notes</h6>
+                    <h3>@notes.Count</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h6 class="text-muted">This Month</h6>
+                    <h3>
+                        @notes.Count(n => n.CreatedAt.Month == DateTime.Now.Month)
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- CREATE NOTE -->
+    <div class="card shadow-sm border-0 mb-4">
+
+        <div class="card-header bg-primary text-white">
+            Create Note
+        </div>
+
+        <div class="card-body">
+
+            <input class="form-control mb-2"
+                   placeholder="Note title"
+                   @bind="newNote.Title" />
+
+            <textarea class="form-control mb-2"
+                      rows="4"
+                      placeholder="Write your note..."
+                      @bind="newNote.Content"></textarea>
+
+            <button class="btn btn-success"
+                    @onclick="SaveNoteAsync">
+                Save Note
+            </button>
+
+        </div>
+
+    </div>
+
+    <!-- SEARCH -->
+    <div class="mb-3">
+        <input class="form-control"
+               placeholder="Search notes..."
+               @bind="searchTerm" />
+    </div>
+
+    <!-- NOTES GRID -->
+    <div class="row g-3">
+
+        @foreach (var n in FilteredNotes)
+        {
+            <div class="col-md-4">
+
+                <div class="card shadow-sm h-100 border-0">
+
+                    <div class="card-body">
+
+                        <h5 class="fw-bold">@n.Title</h5>
+
+                        <p class="text-muted small">
+                            @(n.Content.Length > 120
+                                ? n.Content[..120] + "..."
+                                : n.Content)
+                        </p>
+
+                        <small class="text-muted">
+                            @n.CreatedAt.ToString("MMM dd, yyyy")
+                        </small>
+
+                    </div>
+
+                    <div class="card-footer bg-white border-0 d-flex justify-content-between">
+
+                        <button class="btn btn-sm btn-outline-danger"
+                                @onclick="() => DeleteNoteAsync(n.Id)">
+                            Delete
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+        }
+
+    </div>
+
+</div>
+
+
+
+@code {
+
+    private List<Note> notes = new();
+    private Note newNote = new();
+    private string searchTerm = "";
+    private string userId = "";
+
+    private IEnumerable<Note> FilteredNotes =>
+        string.IsNullOrWhiteSpace(searchTerm)
+            ? notes
+            : notes.Where(n =>
+                n.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                n.Content.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+
+        userId =
+            auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+
+        await LoadNotesAsync();
+    }
+
+    private async Task LoadNotesAsync()
+    {
+        notes = await Service.GetAllAsync(userId);
+    }
+
+    private async Task SaveNoteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newNote.Title))
+            return;
+
+        newNote.UserId = userId;
+
+        await Service.AddAsync(newNote, userId);
+
+        newNote = new Note();
+
+        await LoadNotesAsync();
+    }
+
+    private async Task DeleteNoteAsync(int id)
+    {
+        await Service.DeleteAsync(id, userId);
+
+        await LoadNotesAsync();
+    }
+}

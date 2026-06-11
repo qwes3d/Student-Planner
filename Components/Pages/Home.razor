@@ -1,0 +1,234 @@
+﻿@page "/"
+
+@rendermode InteractiveServer
+@using StudentPlanner.Models 
+@using StudentPlanner.Services 
+
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthStateProvider
+@inject CourseService CourseService 
+@inject AssignmentService AssignmentService 
+@inject TaskService TaskService 
+@inject EventService EventService 
+@inject NoteService NoteService
+
+
+
+<div class="workspace-container">
+
+    <div class="hero-section mb-4">
+        <h1>Welcome Back 👋</h1>
+        <p>
+            Manage your courses, assignments, notes,
+            events and tasks from one workspace.
+        </p>
+    </div>
+
+    <!-- Quick Actions -->
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            Quick Actions
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-md-2">
+                    <a href="/courses" class="btn btn-primary w-100">
+                        📚 Course
+                    </a>
+                </div>
+
+                <div class="col-md-2">
+                    <a href="/assignments" class="btn btn-success w-100">
+                        📝 Assignment
+                    </a>
+                </div>
+
+                <div class="col-md-2">
+                    <a href="/tasks" class="btn btn-warning w-100">
+                        ✅ Task
+                    </a>
+                </div>
+
+                <div class="col-md-2">
+                    <a href="/notes" class="btn btn-secondary w-100">
+                        📒 Note
+                    </a>
+                </div>
+
+                <div class="col-md-2">
+                    <a href="/events" class="btn btn-info w-100">
+                        📅 Event
+                    </a>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Main Content -->
+
+    <div class="row">
+
+        <div class="col-lg-8">
+
+            <!-- Assignments -->
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header">
+                    Upcoming Assignments
+                </div>
+
+                <div class="card-body">
+
+                    @foreach(var a in assignments.Take(5))
+                    {
+                        <div class="workspace-item">
+
+                            <div>
+                                <strong>@a.Title</strong>
+                                <br />
+                                <small>@a.CourseName</small>
+                            </div>
+
+                            <span>
+                                @a.DueDate.ToString("MMM dd")
+                            </span>
+
+                        </div>
+                    }
+
+                </div>
+            </div>
+
+            <!-- Notes -->
+
+            <div class="card shadow-sm">
+
+                <div class="card-header">
+                    Recent Notes
+                </div>
+
+                <div class="card-body">
+
+                    @foreach(var n in notes.Take(5))
+                    {
+                        <div class="workspace-item">
+
+                            <div>
+                                <strong>@n.Title</strong>
+                            </div>
+
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-lg-4">
+
+            <!-- Tasks -->
+
+            <div class="card shadow-sm mb-4">
+
+                <div class="card-header">
+                    Tasks
+                </div>
+
+                <div class="card-body">
+
+                    @foreach(var t in tasks.Take(5))
+                    {
+                        <div class="workspace-item">
+
+                            <span>@t.Title</span>
+
+                            <input type="checkbox"
+                                   checked="@t.Completed" />
+
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+            <!-- Events -->
+
+            <div class="card shadow-sm">
+
+                <div class="card-header">
+                    Upcoming Events
+                </div>
+
+                <div class="card-body">
+
+                    @foreach(var e in events.Take(5))
+                    {
+                        <div class="workspace-item">
+
+                            <div>
+                                <strong>@e.Title</strong>
+                            </div>
+
+                            <small>
+                                @e.EventDate.ToShortDateString()
+                            </small>
+
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+@code {
+
+    private List<Course> courses = new();
+    private List<Assignment> assignments = new();
+    private List<TaskItem> tasks = new();
+    private List<Note> notes = new();
+    private List<EventItem> events = new();
+
+    private string? userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        userId = user.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier
+        )?.Value;
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    { if (!string.IsNullOrEmpty(userId))
+            
+        courses = await CourseService.GetCoursesAsync(userId);
+
+        if (!string.IsNullOrEmpty(userId))
+        {
+            assignments = await AssignmentService.GetAssignmentsAsync(userId);
+            tasks = await TaskService.GetAllAsync(userId);
+            notes = await NoteService.GetAllAsync(userId);
+            events = await EventService.GetAllAsync(userId);
+        }
+    }
+}

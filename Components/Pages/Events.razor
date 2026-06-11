@@ -1,0 +1,180 @@
+@page "/events"
+
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+@rendermode InteractiveServer
+
+@using StudentPlanner.Models
+@using StudentPlanner.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+@inject AuthenticationStateProvider AuthProvider
+@inject EventService EventService
+
+<div class="container-fluid">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">📅 Event Management</h2>
+            <small class="text-muted">Manage your upcoming events</small>
+        </div>
+
+        <span class="badge bg-info fs-6">
+            Total Events: @events.Count
+        </span>
+    </div>
+
+    <!-- Add Event -->
+    <div class="card shadow-sm border-0 mb-4">
+
+        <div class="card-header bg-info text-white">
+            <h5 class="mb-0">Add New Event</h5>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <input class="form-control"
+                           @bind="newEvent.Title"
+                           placeholder="Event Title" />
+                </div>
+
+                <div class="col-md-4">
+                    <input class="form-control"
+                           @bind="newEvent.Location"
+                           placeholder="Location" />
+                </div>
+
+                <div class="col-md-3">
+                    <InputDate Tvalue="DateTime"
+                               class="form-control"
+                               @bind-Value="newEvent.EventDate" />
+                </div>
+
+                <div class="col-md-1 d-flex align-items-end">
+                    <button class="btn btn-success w-100"
+                            @onclick="AddEventAsync">
+                        Add
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Event List -->
+    <div class="card shadow-sm border-0">
+
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0">Upcoming Events</h5>
+        </div>
+
+        <div class="card-body">
+
+            @if (!events.Any())
+            {
+                <div class="alert alert-info">
+                    No events found.
+                </div>
+            }
+            else
+            {
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Title</th>
+                            <th>Location</th>
+                            <th>Date</th>
+                            <th width="120">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var e in events)
+                        {
+                            <tr>
+                                <td><strong>@e.Title</strong></td>
+                                <td>@e.Location</td>
+                                <td>@e.EventDate.ToString("MMM dd, yyyy")</td>
+                                <td>
+                                    <button class="btn btn-outline-danger btn-sm"
+                                            @onclick="() => DeleteEventAsync(e.Id)">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                </table>
+            }
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+@code {
+
+    private List<EventItem> events = new();
+
+    private EventItem newEvent = new()
+    {
+        EventDate = DateTime.Today
+    };
+
+    private string userId = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthProvider.GetAuthenticationStateAsync();
+
+        userId =
+            authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? string.Empty;
+
+        await LoadEventsAsync();
+    }
+
+    private async Task LoadEventsAsync()
+    {
+        events = await EventService.GetAllAsync(userId);
+
+        events = events
+            .OrderBy(e => e.EventDate)
+            .ToList();
+    }
+
+    private async Task AddEventAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newEvent.Title))
+            return;
+
+        await EventService.AddAsync(newEvent, userId);
+
+        newEvent = new EventItem
+        {
+            EventDate = DateTime.Today
+        };
+
+        await LoadEventsAsync();
+    }
+
+    private async Task DeleteEventAsync(int id)
+    {
+        await EventService.DeleteAsync(id, userId);
+
+        await LoadEventsAsync();
+    }
+}

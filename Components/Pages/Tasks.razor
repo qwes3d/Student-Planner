@@ -1,0 +1,119 @@
+@page "/tasks"
+
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+@rendermode InteractiveServer
+@using StudentPlanner.Models
+@using StudentPlanner.Services
+
+@using Microsoft.AspNetCore.Components.Authorization
+
+
+@inject TaskService Service
+@inject AuthenticationStateProvider AuthProvider
+
+<div class="container py-4">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>✅ Tasks</h3>
+
+        <span class="badge bg-primary">
+            @tasks.Count total
+        </span>
+    </div>
+
+    <!-- ADD TASK -->
+    <div class="input-group mb-3">
+
+        <input class="form-control"
+               placeholder="New task..."
+               @bind="newTask.Title" />
+
+        <button class="btn btn-primary"
+                @onclick="Add">
+            Add
+        </button>
+
+    </div>
+
+    <!-- TASK LIST -->
+    <ul class="list-group">
+
+        @foreach (var t in tasks)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+
+                <div>
+                    <input type="checkbox"
+                           checked="@t.Completed"
+                           @onchange="() => Toggle(t)" />
+
+                    <span class="ms-2 @(t.Completed ? "text-decoration-line-through text-muted" : "")">
+                        @t.Title
+                    </span>
+                </div>
+
+                <button class="btn btn-sm btn-danger"
+                        @onclick="() => Delete(t.Id)">
+                    Delete
+                </button>
+
+            </li>
+        }
+
+    </ul>
+
+</div>
+
+@code {
+
+    private List<TaskItem> tasks = new();
+    private TaskItem newTask = new();
+
+    private string userId = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        userId = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        tasks = await Service.GetAllAsync(userId);
+    }
+
+    private async Task Add()
+    {
+        if (string.IsNullOrWhiteSpace(newTask.Title))
+            return;
+
+        newTask.UserId = userId;
+
+        await Service.AddAsync(newTask, userId);
+
+        newTask = new TaskItem();
+
+        await Load();
+    }
+
+    private async Task Toggle(TaskItem t)
+    {
+        t.Completed = !t.Completed;
+
+        await Service.UpdateAsync(t, userId);
+
+        await Load();
+    }
+
+    private async Task Delete(int id)
+    {
+        await Service.DeleteAsync(id, userId);
+
+        await Load();
+    }
+}

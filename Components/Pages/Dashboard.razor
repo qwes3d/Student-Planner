@@ -1,0 +1,204 @@
+@page "/dashboard"
+
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+@rendermode InteractiveServer
+
+@using StudentPlanner.Components
+@using StudentPlanner.Services
+@using StudentPlanner.Models
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+@inject CourseService CourseService
+@inject AssignmentService AssignmentService
+@inject TaskService TaskService
+@inject EventService EventService
+@inject NoteService NoteService
+@inject AuthenticationStateProvider AuthProvider
+
+<div class="dashboard-container @(isDarkMode ? "dark-mode" : "")">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold">📊 Dashboard</h3>
+
+        <button class="btn btn-outline-primary" @onclick="ToggleDarkMode">
+            @(isDarkMode ? "☀ Light" : "🌙 Dark")
+        </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="dashboard-grid">
+
+        <StatCard Title="Courses" Value="@courses" Icon="bi-book" Color="primary" />
+
+        <StatCard Title="Assignments" Value="@assignments"
+                  Sub="@($"{pendingAssignments} Pending")"
+                  Icon="bi-journal-text" Color="warning" />
+
+        <StatCard Title="Tasks" Value="@tasks"
+                  Sub="@($"{completedTasks} Completed")"
+                  Icon="bi-check2-square" Color="success" />
+
+        <StatCard Title="Events" Value="@events" Icon="bi-calendar-event" Color="info" />
+
+        <StatCard Title="Notes" Value="@notes" Icon="bi-stickies" Color="secondary" />
+
+    </div>
+
+    <!-- Progress -->
+    <div class="row g-4 mt-3">
+
+        <div class="col-lg-6">
+            <div class="card dashboard-card">
+                <div class="card-header">Assignment Completion</div>
+
+                <div class="card-body">
+                    <div class="progress mb-3">
+                        <div class="progress-bar bg-success"
+                             style="width:@completionRate%">
+                            @completionRate%
+                        </div>
+                    </div>
+
+                    <p>
+                        @completedAssignments completed out of @assignments assignments.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card dashboard-card">
+                <div class="card-header">Task Progress</div>
+
+                <div class="card-body">
+                    <h4>@completedTasks / @tasks</h4>
+                    <p class="text-muted">Tasks completed</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Upcoming -->
+    <div class="row g-4 mt-1">
+
+        <div class="col-lg-6">
+            <div class="card dashboard-card">
+                <div class="card-header">Upcoming Assignments</div>
+
+                <div class="card-body">
+                    @foreach (var item in upcomingAssignments)
+                    {
+                        <div class="dashboard-item">
+                            <div>
+                                <strong>@item.Title</strong><br />
+                                <small>@item.CourseName</small>
+                            </div>
+                            <span>@item.DueDate.ToString("MMM dd")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card dashboard-card">
+                <div class="card-header">Upcoming Events</div>
+
+                <div class="card-body">
+                    @foreach (var item in upcomingEvents)
+                    {
+                        <div class="dashboard-item">
+                            <div>
+                                <strong>@item.Title</strong><br />
+                                <small>@item.Location</small>
+                            </div>
+                            <span>@item.EventDate.ToString("MMM dd")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+
+
+@code {
+
+    
+    private string userId = "";
+    private bool isDarkMode;
+
+    private int courses;
+    private int assignments;
+    private int tasks;
+    private int events;
+    private int notes;
+
+    private int pendingAssignments;
+    private int completedAssignments;
+    private int completedTasks;
+
+    private double completionRate;
+
+    private List<Assignment> upcomingAssignments = new();
+    private List<EventItem> upcomingEvents = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthProvider.GetAuthenticationStateAsync();
+
+        userId =
+            authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+
+        await LoadDashboardAsync();
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        var allCourses = await CourseService.GetCoursesAsync(userId);
+        courses = allCourses.Count;
+
+        var allAssignments = await AssignmentService.GetAssignmentsAsync(userId);
+        assignments = allAssignments.Count;
+
+        completedAssignments = allAssignments.Count(a => a.Completed);
+        pendingAssignments = allAssignments.Count(a => !a.Completed);
+
+        completionRate = assignments == 0
+            ? 0
+            : Math.Round((double)completedAssignments / assignments * 100, 1);
+
+        upcomingAssignments = allAssignments
+            .Where(a => !a.Completed)
+            .OrderBy(a => a.DueDate)
+            .Take(5)
+            .ToList();
+
+        var allTasks = await TaskService.GetAllAsync(userId);
+        tasks = allTasks.Count;
+        completedTasks = allTasks.Count(t => t.Completed);
+
+        var allEvents = await EventService.GetAllAsync(userId);
+        events = allEvents.Count;
+
+        upcomingEvents = allEvents
+            .OrderBy(e => e.EventDate)
+            .Take(5)
+            .ToList();
+
+        var allNotes = await NoteService.GetAllAsync(userId);
+        notes = allNotes.Count;
+    }
+
+    private void ToggleDarkMode()
+    {
+        isDarkMode = !isDarkMode;
+    }
+}

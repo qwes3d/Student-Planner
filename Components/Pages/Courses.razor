@@ -1,0 +1,270 @@
+
+@page "/courses"
+
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.Authorization
+@using StudentPlanner.Models
+@using StudentPlanner.Services
+@using System.Security.Claims
+
+
+@inject CourseService CourseService
+@inject AuthenticationStateProvider AuthState
+
+<div class="container-fluid">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold">📚 Courses</h2>
+
+        <button class="btn btn-primary" @onclick="OpenCreateModal">
+            ➕ New Course
+        </button>
+    </div>
+
+    <!-- LIST -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            @if (courses is null || !courses.Any())
+            {
+                <p class="text-muted">No courses available</p>
+            }
+            else
+            {
+                @foreach (var c in courses)
+                {
+                    <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="dot" style="background:@c.Color"></span>
+
+                            <div>
+                                <strong>@c.Name</strong><br />
+                                <small>@c.Instructor</small>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-warning"
+                                    @onclick="() => OpenEditModal(c)">
+                                Edit
+                            </button>
+
+                            <button class="btn btn-sm btn-danger"
+                                    @onclick="() => OpenDeleteModal(c)">
+                                Delete
+                            </button>
+                        </div>
+
+                    </div>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@if (showModal)
+{
+    <div class="modal-backdrop-custom">
+        <div class="modal-card">
+
+            <h5>
+                @(isEditing ? "Edit Course" : "Create Course")
+            </h5>
+
+            <input class="form-control mb-2"
+                   placeholder="Course Name"
+                   @bind="currentCourse.Name" />
+
+            <input class="form-control mb-2"
+                   placeholder="Instructor"
+                   @bind="currentCourse.Instructor" />
+
+            <input type="color"
+                   class="form-control form-control-color mb-3"
+                   @bind="currentCourse.Color" />
+
+            <div class="d-flex gap-2">
+
+                @if (!isEditing)
+                {
+                    <button class="btn btn-success"
+                            @onclick="CreateCourse">
+                        Save
+                    </button>
+                }
+                else
+                {
+                    <button class="btn btn-primary"
+                            @onclick="UpdateCourse">
+                        Update
+                    </button>
+                }
+
+                <button class="btn btn-secondary"
+                        @onclick="CloseModal">
+                    Cancel
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+}
+
+@if (showDeleteModal)
+{
+    <div class="modal-backdrop-custom">
+        <div class="modal-card">
+
+            <h5>⚠ Confirm Delete</h5>
+
+            <p>
+                Delete <strong>@selectedCourse?.Name</strong>?
+            </p>
+
+            <div class="d-flex gap-2">
+
+                <button class="btn btn-danger"
+                        @onclick="ConfirmDelete">
+                    Yes Delete
+                </button>
+
+                <button class="btn btn-secondary"
+                        @onclick="CloseDeleteModal">
+                    Cancel
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+
+    private List<Course>? courses;
+
+    private bool showModal;
+    private bool showDeleteModal;
+    private bool isEditing;
+
+    private string userId = "";
+
+    private Course currentCourse = new()
+    {
+        Color = "#0d6efd"
+    };
+
+    private Course? selectedCourse;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+
+        userId =
+            auth.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+
+        if (!string.IsNullOrEmpty(userId))
+        {
+            await LoadCourses();
+        }
+    }
+
+    private async Task LoadCourses()
+    {
+        courses = await CourseService.GetCoursesAsync(userId);
+    }
+
+    private void OpenCreateModal()
+    {
+        currentCourse = new Course
+        {
+            Color = "#0d6efd"
+        };
+
+        isEditing = false;
+        showModal = true;
+    }
+
+    private async Task CreateCourse()
+    {
+        if (string.IsNullOrWhiteSpace(currentCourse.Name))
+            return;
+
+        currentCourse.UserId = userId;
+
+        await CourseService.AddCourseAsync(currentCourse);
+
+        await LoadCourses();
+
+        CloseModal();
+    }
+
+    private void OpenEditModal(Course course)
+    {
+        currentCourse = new Course
+        {
+            Id = course.Id,
+            Name = course.Name,
+            Instructor = course.Instructor,
+            Color = course.Color,
+            UserId = course.UserId
+        };
+
+        isEditing = true;
+        showModal = true;
+    }
+
+    private async Task UpdateCourse()
+    {
+        if (string.IsNullOrWhiteSpace(currentCourse.Name))
+            return;
+
+        await CourseService.UpdateCourseAsync(currentCourse);
+
+        await LoadCourses();
+
+        CloseModal();
+    }
+
+    private void OpenDeleteModal(Course course)
+    {
+        selectedCourse = course;
+        showDeleteModal = true;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (selectedCourse is not null)
+        {
+            await CourseService.DeleteCourseAsync(selectedCourse.Id);
+
+            await LoadCourses();
+        }
+
+        CloseDeleteModal();
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        isEditing = false;
+
+        currentCourse = new Course
+        {
+            Color = "#0d6efd"
+        };
+    }
+
+    private void CloseDeleteModal()
+    {
+        showDeleteModal = false;
+        selectedCourse = null;
+    }
+}
+```
