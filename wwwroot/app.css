@@ -58,3 +58,12 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+.footer {
+    background-color: #f8f9fa;
+    color: #6c757d;
+}
+
+.footer p {
+    font-weight: 600;
+}

@@ -33,6 +33,7 @@ public class TaskService
     public async Task UpdateAsync(TaskItem task, string userId)
     {
         var existing = await _context.Tasks
+            
             .FirstOrDefaultAsync(x =>
                 x.Id == task.Id &&
                 x.UserId == userId);
@@ -44,7 +45,8 @@ public class TaskService
         existing.Completed = task.Completed;
 
         await _context.SaveChangesAsync();
-    }
+    } 
+    
 
     public async Task DeleteAsync(int id, string userId)
     {

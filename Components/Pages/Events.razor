@@ -8,7 +8,9 @@
 @using StudentPlanner.Models
 @using StudentPlanner.Services
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
 @using System.Security.Claims
+
 
 @inject AuthenticationStateProvider AuthProvider
 @inject EventService EventService
@@ -51,16 +53,32 @@
                 </div>
 
                 <div class="col-md-3">
-                    <InputDate Tvalue="DateTime"
+                    <InputDate TValue="DateTime"
                                class="form-control"
                                @bind-Value="newEvent.EventDate" />
                 </div>
 
                 <div class="col-md-1 d-flex align-items-end">
-                    <button class="btn btn-success w-100"
+
+                    @if (isEditing)
+                    {
+                        <button class="btn btn-warning w-100"
+                                @onclick="UpdateEventAsync">
+                            Save
+                        </button>
+
+                        <button class="btn btn-secondary ms-2"
+                                @onclick="CancelEdit">
+                            Cancel
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-success w-100"
                             @onclick="AddEventAsync">
                         Add
                     </button>
+                    }
                 </div>
 
             </div>
@@ -93,7 +111,7 @@
                             <th>Title</th>
                             <th>Location</th>
                             <th>Date</th>
-                            <th width="120">Actions</th>
+                            <th width="180">Actions</th>
                         </tr>
                     </thead>
 
@@ -105,6 +123,11 @@
                                 <td>@e.Location</td>
                                 <td>@e.EventDate.ToString("MMM dd, yyyy")</td>
                                 <td>
+                                    <button class="btn btn-sm btn-outline-primary me-2"
+                                            @onclick="() => Edit(e)">
+                                        Edit
+                                    </button>
+
                                     <button class="btn btn-outline-danger btn-sm"
                                             @onclick="() => DeleteEventAsync(e.Id)">
                                         Delete
@@ -136,12 +159,15 @@
 
     private string userId = string.Empty;
 
+    private bool isEditing = false;
+    private int editingId = 0;
+
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthProvider.GetAuthenticationStateAsync();
 
-        userId =
-            authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        userId = authState.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? string.Empty;
 
         await LoadEventsAsync();
@@ -160,8 +186,57 @@
     {
         if (string.IsNullOrWhiteSpace(newEvent.Title))
             return;
+        
+
+        newEvent.UserId = userId;
+
 
         await EventService.AddAsync(newEvent, userId);
+
+        newEvent = new EventItem
+        {
+            EventDate = DateTime.Today
+        };
+
+        await LoadEventsAsync();
+    }
+
+    private void Edit(EventItem e)
+    {
+        editingId = e.Id;
+        isEditing = true;
+
+        newEvent = new EventItem
+        {
+            Id = e.Id,
+            Title = e.Title,
+            Location = e.Location,
+            EventDate = e.EventDate,
+            UserId = e.UserId
+        };
+    }
+
+
+    private void CancelEdit()
+    {
+        isEditing = false;
+        editingId = 0;
+
+        newEvent = new EventItem
+        {
+            EventDate = DateTime.Today
+        };
+    }
+
+    private async Task UpdateEventAsync()
+    {
+        newEvent.Id = editingId;
+        newEvent.UserId = userId;
+
+        await EventService.UpdateAsync(newEvent, userId);
+
+        isEditing = false;
+        editingId = 0;
 
         newEvent = new EventItem
         {

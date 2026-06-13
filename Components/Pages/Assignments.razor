@@ -57,10 +57,10 @@
 
     </div>
 
-    <!-- ADD FORM -->
-    <div class="card shadow-sm border-0 mb-4">
+    <!-- ADD / EDIT FORM -->
+<div class="card shadow-sm border-0 mb-4">
         <div class="card-header bg-primary text-white">
-            Add Assignment
+        @(isEditing ? "Edit Assignment" : "Add Assignment")
         </div>
 
         <div class="card-body">
@@ -96,10 +96,20 @@
                 </div>
 
                 <div class="col-md-1">
-                    <button class="btn btn-success w-100"
-                            @onclick="Add">
-                        +
-                    </button>
+                    @if (isEditing)
+                    {
+                        <button class="btn btn-warning w-100"
+                                @onclick="Update">
+                            Save
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-success w-100"
+                                @onclick="Add">
+        +
+                        </button>
+                    }
                 </div>
 
             </div>
@@ -170,6 +180,11 @@
                                 </td>
 
                                 <td>
+                                    <button class="btn btn-sm btn-outline-primary me-2"
+                                            @onclick="() => Edit(a)">
+                                        Edit
+                                    </button>
+
                                     <button class="btn btn-sm btn-outline-danger"
                                             @onclick="() => Delete(a.Id)">
                                         Delete
@@ -194,7 +209,6 @@
         </div>
 
     </div>
-
 </div>
 
 @code {
@@ -208,6 +222,9 @@
 
     private string searchTerm = "";
     private string userId = "";
+
+    private bool isEditing = false;
+    private int editingId = 0;
 
     private int completedCount => items.Count(a => a.Completed);
     private int pendingCount => items.Count(a => !a.Completed);
@@ -257,6 +274,43 @@
         await Service.UpdateAssignmentAsync(a);
         await Load();
     }
+
+    private void Edit(Assignment a)
+    {
+        editingId = a.Id;
+        isEditing = true;
+
+        newItem = new Assignment
+        {
+            Id = a.Id,
+            Title = a.Title,
+            CourseName = a.CourseName,
+            DueDate = a.DueDate,
+            Priority = a.Priority,
+            Completed = a.Completed,
+            UserId = a.UserId
+        };
+    }
+
+
+    private async Task Update()
+{
+    newItem.Id = editingId;
+    newItem.UserId = userId;
+
+    await Service.UpdateAssignmentAsync(newItem);
+
+    isEditing = false;
+    editingId = 0;
+
+    newItem = new Assignment
+    {
+        DueDate = DateTime.Today,
+        Priority = "Medium"
+    };
+
+    await Load();
+}
 
     private async Task Delete(int id)
     {

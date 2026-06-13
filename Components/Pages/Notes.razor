@@ -56,7 +56,7 @@
     <div class="card shadow-sm border-0 mb-4">
 
         <div class="card-header bg-primary text-white">
-            Create Note
+            @(isEditing ? "Edit Note" : "Create Note")
         </div>
 
         <div class="card-body">
@@ -70,10 +70,26 @@
                       placeholder="Write your note..."
                       @bind="newNote.Content"></textarea>
 
-            <button class="btn btn-success"
-                    @onclick="SaveNoteAsync">
-                Save Note
-            </button>
+                    @if (isEditing)
+                    {
+                        <button class="btn btn-warning"
+                                @onclick="UpdateNoteAsync">
+                         Update Note
+                        </button>
+
+                        <button class="btn btn-secondary ms-2"
+                                @onclick=" CancelEdit ">
+                         Cancel
+                         </button>
+
+                    }
+                    else
+                    {
+                        <button class="btn btn-success"
+                                @onclick="SaveNoteAsync">
+                        Save Note
+                        </button>
+                }
 
         </div>
 
@@ -100,8 +116,8 @@
                         <h5 class="fw-bold">@n.Title</h5>
 
                         <p class="text-muted small">
-                            @(n.Content.Length > 120
-                                ? n.Content[..120] + "..."
+                            @((n.Content?.Length ?? 0) > 120
+                                ? n.Content![..120] + "..."
                                 : n.Content)
                         </p>
 
@@ -113,16 +129,23 @@
 
                     <div class="card-footer bg-white border-0 d-flex justify-content-between">
 
+                        <button class="btn btn-sm btn-outline-primary"
+                                @onclick="() => EditNote(n)">
+                        Edit
+                        </button>
+
                         <button class="btn btn-sm btn-outline-danger"
                                 @onclick="() => DeleteNoteAsync(n.Id)">
-                            Delete
+                        Delete
                         </button>
+
+                    </div>
 
                     </div>
 
                 </div>
 
-            </div>
+        
         }
 
     </div>
@@ -137,6 +160,9 @@
     private Note newNote = new();
     private string searchTerm = "";
     private string userId = "";
+
+    private bool isEditing = false;
+    private int editingId = 0;
 
     private IEnumerable<Note> FilteredNotes =>
         string.IsNullOrWhiteSpace(searchTerm)
@@ -169,10 +195,51 @@
 
         await Service.AddAsync(newNote, userId);
 
-        newNote = new Note();
+        newNote = new Note()
+        {
+            UserId = userId
+        };
 
         await LoadNotesAsync();
     }
+
+    private void EditNote(Note note)
+        {
+            editingId = note.Id;
+            isEditing = true;
+
+            newNote = new Note
+          {
+                Id = note.Id,
+                Title = note.Title,
+                Content = note.Content,
+                CreatedAt = note.CreatedAt,
+                UserId = note.UserId
+            };
+        }
+
+        private void CancelEdit()
+            {
+                isEditing = false;
+                editingId = 0;
+
+                newNote = new Note();
+            }
+
+        private async Task UpdateNoteAsync()
+        {
+            newNote.Id = editingId;
+            newNote.UserId = userId;
+
+            await Service.UpdateAsync(newNote, userId);
+
+            isEditing = false;
+            editingId = 0;
+
+            newNote = new Note();
+
+            await LoadNotesAsync();
+        }
 
     private async Task DeleteNoteAsync(int id)
     {

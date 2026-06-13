@@ -26,10 +26,20 @@ public class CourseService
         await _context.SaveChangesAsync();
     }
 
-    public async Task UpdateCourseAsync(Course course)
+   public async Task UpdateCourseAsync(Course course)
 {
-    _context.Courses.Update(course);
-    await _context.SaveChangesAsync();
+    var existingCourse = await _context.Courses.FindAsync(course.Id);
+
+    if (existingCourse != null)
+    {
+        existingCourse.Name = course.Name;
+        existingCourse.Instructor = course.Instructor;
+        existingCourse.Description = course.Description;
+        existingCourse.Schedule = course.Schedule;
+        existingCourse.Color = course.Color;
+
+        await _context.SaveChangesAsync();
+    }
 }
 
     public async Task DeleteCourseAsync(int id)

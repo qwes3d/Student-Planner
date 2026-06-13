@@ -17,7 +17,13 @@
 
     <!-- HEADER -->
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3>✅ Tasks</h3>
+        <h3>
+    @(isEditing ? "✏️ Edit Task" : "✅ Tasks")
+        </h3>
+        <small class="text-muted">
+            Manage your assignment and personal tasks
+        </small>
+
 
         <span class="badge bg-primary">
             @tasks.Count total
@@ -31,10 +37,20 @@
                placeholder="New task..."
                @bind="newTask.Title" />
 
-        <button class="btn btn-primary"
-                @onclick="Add">
-            Add
-        </button>
+            @if (isEditing)
+            {
+                    <button class="btn btn-warning"
+                             @onclick="UpdateTask">
+                         Save
+                    </button>
+                }
+            else
+                {
+                    <button class="btn btn-primary"
+                              @onclick="Add">
+                            Add
+                    </button>
+                }
 
     </div>
 
@@ -55,10 +71,26 @@
                     </span>
                 </div>
 
-                <button class="btn btn-sm btn-danger"
-                        @onclick="() => Delete(t.Id)">
-                    Delete
-                </button>
+                @if (isEditing)
+                    {
+                        <button class="btn btn-warning"
+                                 @onclick="() => EditTask(t)">
+                            Edit
+                        </button>
+
+                        <button class="btn btn-secondary ms-2"
+                                @onclick="() => isEditing = false">
+                            
+                            Cancel
+                        </button>
+                    }
+                else
+                    {
+                        <button class="btn btn-primary"
+                                @onclick="() => Delete(t.Id)">
+                            Delete
+                        </button>
+                    }
 
             </li>
         }
@@ -74,6 +106,9 @@
 
     private string userId = "";
 
+    private bool isEditing = false;
+    private int editingId = 0;
+
     protected override async Task OnInitializedAsync()
     {
         var auth = await AuthProvider.GetAuthenticationStateAsync();
@@ -85,6 +120,11 @@
     private async Task Load()
     {
         tasks = await Service.GetAllAsync(userId);
+
+        tasks = tasks
+            .OrderBy(t => t.Completed)
+            .ThenBy(t => t.Title)
+            .ToList();
     }
 
     private async Task Add()
@@ -110,7 +150,50 @@
         await Load();
     }
 
+    private void EditTask(TaskItem t)
+    {
+         editingId = t.Id;
+         isEditing = true;
+
+            newTask = new TaskItem
+        {
+            Id = t.Id,
+            Title = t.Title,
+            Completed = t.Completed,
+            UserId = t.UserId
+        };
+    }
+
+
+    private void CancelEdit()
+    {
+        isEditing = false;
+        editingId = 0;
+
+        newTask = new TaskItem();
+    }
+
+
+    private async Task UpdateTask()
+    {
+        if (string.IsNullOrWhiteSpace(newTask.Title))
+            return;
+
+        newTask.Id = editingId;
+        newTask.UserId = userId;
+
+        await Service.UpdateAsync(newTask, userId);
+
+        isEditing = false;
+        editingId = 0;
+
+        newTask = new TaskItem();
+
+        await Load();
+    }
+
     private async Task Delete(int id)
+
     {
         await Service.DeleteAsync(id, userId);
 
